@@ -73,6 +73,7 @@ These come from the [Nuvion docs](https://docs.nuvion.co) and from testing again
 | `nuvion-node` | TypeScript |
 | `nuvion-php` | PHP |
 | `nuvion-go` | Go |
+| `nuvion-python` | Python |
 
 Also: the [corridor tester](https://corridors.umoh.name.ng), which runs each rail in the sandbox and shows every request and response, and the [Nuvion documentation](https://docs.nuvion.co).
 
