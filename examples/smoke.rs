@@ -80,7 +80,10 @@ async fn main() -> Result<(), Error> {
     step!(tally, "entities.get, list", {
         let e = n.entities().get(&from.entity_id).await?;
         let list = n.entities().list(&[("limit", "1")]).await?;
-        expect(e.entity.id == from.entity_id && list.data.len() == 1, "the entity")
+        expect(
+            e.entity.id == from.entity_id && list.data.len() == 1,
+            "the entity",
+        )
     });
 
     let made = step!(tally, "accounts.create, update, get", {
@@ -99,7 +102,10 @@ async fn main() -> Result<(), Error> {
         };
         n.accounts().update(&c.account.id, &rename).await?;
         let got = n.accounts().get(&c.account.id, &[]).await?;
-        expect(got.account.display_name == "nuvion-rust smoke renamed", "the new name")?;
+        expect(
+            got.account.display_name == "nuvion-rust smoke renamed",
+            "the new name",
+        )?;
         Ok(c.account.id)
     });
 
@@ -107,9 +113,16 @@ async fn main() -> Result<(), Error> {
         let p = n.accounts().list(&[("limit", "2")]).await?;
         let now = time::OffsetDateTime::now_utc();
         let (year, month) = (now.year().to_string(), u8::from(now.month()).to_string());
-        let query = [("year", year.as_str()), ("month", month.as_str()), ("limit", "5")];
+        let query = [
+            ("year", year.as_str()),
+            ("month", month.as_str()),
+            ("limit", "5"),
+        ];
         let s = n.accounts().statements(&from.id, &query).await?;
-        expect(p.data.len() == 2 && s.account_id == from.id, "a page and a statement")
+        expect(
+            p.data.len() == 2 && s.account_id == from.id,
+            "a page and a statement",
+        )
     });
 
     if let Some(account_id) = &made {
@@ -131,7 +144,10 @@ async fn main() -> Result<(), Error> {
 
     step!(tally, "bank_codes.get", {
         let banks = n.bank_codes().get("NG").await?;
-        expect(banks.first().is_some_and(|b| !b.bank_name.is_empty()), "banks")
+        expect(
+            banks.first().is_some_and(|b| !b.bank_name.is_empty()),
+            "banks",
+        )
     });
 
     step!(tally, "fx_quotes.create, get", {
@@ -146,7 +162,10 @@ async fn main() -> Result<(), Error> {
             })
             .await?;
         let got = n.fx_quotes().get(&q.id, &[]).await?;
-        expect(got.id == q.id && q.amount_to > 0 && q.quote.expires_at > 0, "the quote")
+        expect(
+            got.id == q.id && q.amount_to > 0 && q.quote.expires_at > 0,
+            "the quote",
+        )
     });
 
     let book = step!(tally, "counterparties, payment_details, transfers.send", {
@@ -167,7 +186,10 @@ async fn main() -> Result<(), Error> {
         };
         n.counterparties().update(&party.id, &rename).await?;
         let got = n.counterparties().get(&party.id, &[]).await?;
-        expect(got.nickname == "nuvion-rust smoke (renamed)", "the new nickname")?;
+        expect(
+            got.nickname == "nuvion-rust smoke (renamed)",
+            "the new nickname",
+        )?;
         let detail = n
             .payment_details()
             .create(&PaymentDetailParams {
@@ -195,6 +217,7 @@ async fn main() -> Result<(), Error> {
             amount: 100,
             currency: "GBP".into(),
             payment_type: "book-transfer".into(),
+            narration: Some("nuvion-rust smoke".into()),
             unique_reference: reference("book"),
             ..Default::default()
         };
@@ -212,9 +235,16 @@ async fn main() -> Result<(), Error> {
             let mut other = params.clone();
             other.amount = 200;
             let result = n.transfers().send(&other).await;
-            expect(matches!(result, Err(Error::ReferenceConflict(_))), "a conflict")
+            expect(
+                matches!(result, Err(Error::ReferenceConflict(_))),
+                "a conflict",
+            )
         });
-        step!(tally, "a reused reference is a 409", status(n.transfers().create(params).await, 409));
+        step!(
+            tally,
+            "a reused reference is a 409",
+            status(n.transfers().create(params).await, 409)
+        );
         step!(tally, "transfers.get, all", {
             expect(n.transfers().get(id, &[]).await?.id == *id, "the transfer")?;
             let mut pages = n.transfers().all(&[("limit", "1"), ("type", "outflow")]);
@@ -243,12 +273,19 @@ async fn main() -> Result<(), Error> {
             .await?;
         let got = n.funding_sessions().get(&s.id, &[]).await?;
         let p = n.funding_sessions().list(&[("limit", "1")]).await?;
-        expect(!s.checkout_url.is_empty() && got.id == s.id && p.data.len() == 1, "the session")
+        expect(
+            !s.checkout_url.is_empty() && got.id == s.id && p.data.len() == 1,
+            "the session",
+        )
     });
 
     step!(tally, "rfis.list", n.rfis().list(&[]).await);
     step!(tally, "cards.all", n.cards().all(&[]).next_page().await);
-    step!(tally, "business_categories.list", n.business_categories().list(&[]).await);
+    step!(
+        tally,
+        "business_categories.list",
+        n.business_categories().list(&[]).await
+    );
 
     if let Some(hook) = &hook {
         step!(tally, "webhooks.update, get, list, test, logs, verify", {
@@ -261,7 +298,10 @@ async fn main() -> Result<(), Error> {
             n.webhooks().list(&[("limit", "1")]).await?;
             let test = json!({ "entity_webhook_id": hook.id, "event_group": "inflows", "event_name": "completed" });
             n.webhooks().test(&test).await?;
-            let logs = n.webhooks().logs(&[("entity_webhook_id", &hook.id)]).await?;
+            let logs = n
+                .webhooks()
+                .logs(&[("entity_webhook_id", &hook.id)])
+                .await?;
             let mut verified = 0;
             for log in &logs.data {
                 let body = &log.request["body"];
@@ -277,13 +317,19 @@ async fn main() -> Result<(), Error> {
                 };
                 // The log holds the body as parsed JSON; for the test delivery this gives the signed string again.
                 let raw = format!(r#"{{"event":{},"data":{}}}"#, body["event"], body["data"]);
-                let options = VerifyOptions { tolerance: None, now: None };
+                let options = VerifyOptions {
+                    tolerance: None,
+                    now: None,
+                };
                 let stamp = header("x-nuvion-event-timestamp");
                 let signature = header("x-nuvion-event-signature");
                 verify_webhook(raw.as_bytes(), stamp, signature, &hook.secret, options)?;
                 verified += 1;
             }
-            expect(got.description == "nuvion-rust smoke (updated)" && verified > 0, "a verified test delivery")
+            expect(
+                got.description == "nuvion-rust smoke (updated)" && verified > 0,
+                "a verified test delivery",
+            )
         });
         step!(tally, "webhooks.delete", {
             n.webhooks().delete(&hook.id, &Value::Null).await?;
@@ -291,7 +337,11 @@ async fn main() -> Result<(), Error> {
         });
     }
     if let Some(account_id) = &made {
-        step!(tally, "accounts.delete", n.accounts().delete(account_id, &Value::Null).await);
+        step!(
+            tally,
+            "accounts.delete",
+            n.accounts().delete(account_id, &Value::Null).await
+        );
     }
 
     println!("\n{} passed, {} failed", tally.0, tally.1);

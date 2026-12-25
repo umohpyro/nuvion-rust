@@ -32,6 +32,7 @@ let result = client.transfers().send(&nuvion::TransferParams {
     amount: 10000, // 100.00
     currency: "GBP".into(),
     payment_type: "bank-transfer".into(),
+    narration: Some("Invoice 1042".into()), // Nuvion requires one
     unique_reference: "invoice-1042".into(), // save it before calling
     ..Default::default()
 }).await;
@@ -62,7 +63,8 @@ let record = client.retrieve_event_record(&event).await?; // act on this, not th
 - Reads are retried on 408, 429, 5xx and network failures. Writes are sent once.
 - Amounts are integers in the smallest currency unit; anything else is refused before sending.
 
-**Not yet run against the sandbox.** The unit tests use a local server and real webhook deliveries.
+Checked against the sandbox with `cargo run --example smoke`. Not exercised there: entity create and update, submit for
+review, document upload, RFI respond, card writes, the card funding account and the Interac funding session update.
 
 ## Other Nuvion SDKs and tools
 
