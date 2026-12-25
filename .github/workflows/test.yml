@@ -1,0 +1,29 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.85", stable]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install ${{ matrix.rust }} --profile minimal -c clippy,rustfmt && rustup default ${{ matrix.rust }}
+      - run: cargo test
+      - run: cargo publish --dry-run
+      - run: cargo clippy --all-targets -- -D warnings
+        if: matrix.rust == 'stable'
+      - run: cargo fmt && git diff --exit-code || { git diff > fmt.patch; exit 1; }
+        if: matrix.rust == 'stable' && !cancelled()
+      - uses: actions/upload-artifact@v4
+        if: failure() && matrix.rust == 'stable'
+        with:
+          name: fmt
+          path: fmt.patch
+          if-no-files-found: ignore
