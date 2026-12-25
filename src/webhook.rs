@@ -53,8 +53,8 @@ pub fn verify_webhook(
     }
     if let Some(tolerance) = options.tolerance {
         let now = OffsetDateTime::from(options.now.unwrap_or_else(SystemTime::now));
-        let inside = parse_time(timestamp)
-            .is_some_and(|sent| (now - sent).unsigned_abs() <= tolerance);
+        let inside =
+            parse_time(timestamp).is_some_and(|sent| (now - sent).unsigned_abs() <= tolerance);
         if !inside {
             return Err(Error::Signature(
                 "the event timestamp is outside the allowed window",
@@ -125,7 +125,11 @@ impl Client {
         if let Some(inner) = nested.filter(|v| v.is_object()) {
             data = inner;
         }
-        let text = |key: &str| data.get(key).and_then(Value::as_str).filter(|s| !s.is_empty());
+        let text = |key: &str| {
+            data.get(key)
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+        };
         let session = text("funding_session_id").filter(|_| group == "funding_sessions");
         let Some(id) = session.or_else(|| text("id")) else {
             return Err(Error::Invalid(format!(

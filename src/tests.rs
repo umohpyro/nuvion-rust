@@ -97,18 +97,34 @@ async fn reads_are_retried_and_writes_are_not() {
     assert_eq!(count(&calls), 3);
     for answer in [fail(500), lost(), Answer(307, String::new())] {
         let (c, calls) = client(vec![answer]);
-        assert!(c.counterparties().create(&Default::default()).await.is_err());
+        assert!(c
+            .counterparties()
+            .create(&Default::default())
+            .await
+            .is_err());
         assert_eq!(count(&calls), 1);
     }
 }
 
 #[tokio::test]
 async fn requests_and_errors_have_the_right_shape() {
-    let (c, calls) = client(vec![ok(json!({ "id": "t", "amount": 100, "status_reason": null }))]);
-    let t = c.transfers().get("a/b c", &[("entity_id", "e 1")]).await.unwrap();
-    assert_eq!((t.id.as_str(), t.amount, t.status_reason.as_str()), ("t", 100, ""));
+    let (c, calls) = client(vec![ok(
+        json!({ "id": "t", "amount": 100, "status_reason": null }),
+    )]);
+    let t = c
+        .transfers()
+        .get("a/b c", &[("entity_id", "e 1")])
+        .await
+        .unwrap();
+    assert_eq!(
+        (t.id.as_str(), t.amount, t.status_reason.as_str()),
+        ("t", 100, "")
+    );
     let request = calls.lock().unwrap()[0].clone();
-    assert!(request.starts_with("GET /transfers/a%2Fb%20c?entity_id=e+1 HTTP/1.1"), "{request}");
+    assert!(
+        request.starts_with("GET /transfers/a%2Fb%20c?entity_id=e+1 HTTP/1.1"),
+        "{request}"
+    );
     assert!(request.contains(&format!("Bearer {KEY}")));
     for bad in ["", ".", ".."] {
         assert!(c.transfers().get(bad, &[]).await.is_err());
@@ -119,7 +135,10 @@ async fn requests_and_errors_have_the_right_shape() {
     let error = c.fx_quotes().create(&Default::default()).await.unwrap_err();
     let api = error.api().unwrap();
     assert_eq!(api.message, "Invalid. (to_currency: is required)");
-    assert_eq!((api.status, api.kind.as_str(), api.request_id.as_str()), (422, "error_validation", "req_1"));
+    assert_eq!(
+        (api.status, api.kind.as_str(), api.request_id.as_str()),
+        (422, "error_validation", "req_1")
+    );
 
     let (c, _) = client(vec![Answer(200, "<html>".to_owned())]);
     assert!(c.accounts().list(&[]).await.is_err());
@@ -128,18 +147,29 @@ async fn requests_and_errors_have_the_right_shape() {
 #[tokio::test]
 async fn amounts_must_be_integers() {
     let (c, calls) = client(vec![ok(json!({}))]);
-    for body in [json!({ "amount": 1.5 }), json!({ "amount": "100" }), json!({ "a": [{ "amount_from": 0.1 }] })] {
+    for body in [
+        json!({ "amount": 1.5 }),
+        json!({ "amount": "100" }),
+        json!({ "a": [{ "amount_from": 0.1 }] }),
+    ] {
         assert!(c.documents().upload(&body).await.is_err(), "{body}");
     }
     assert_eq!(count(&calls), 0);
-    c.documents().upload(&json!({ "amount": 100, "note": 1.5 })).await.unwrap();
+    c.documents()
+        .upload(&json!({ "amount": 100, "note": 1.5 }))
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
 async fn pages_follow_cursors_and_stop_without_has_next() {
     let (c, calls) = client(vec![
-        ok(json!({ "data": [{ "id": "1" }], "meta": { "pagination": { "has_next": true, "next_cursor": "c2" } } })),
-        ok(json!({ "data": [{ "id": "2" }], "meta": { "pagination": { "has_next": false, "next_cursor": "c3" } } })),
+        ok(
+            json!({ "data": [{ "id": "1" }], "meta": { "pagination": { "has_next": true, "next_cursor": "c2" } } }),
+        ),
+        ok(
+            json!({ "data": [{ "id": "2" }], "meta": { "pagination": { "has_next": false, "next_cursor": "c3" } } }),
+        ),
     ]);
     let mut pages = c.accounts().all(&[("limit", "1")]);
     let mut ids = Vec::new();
@@ -149,8 +179,13 @@ async fn pages_follow_cursors_and_stop_without_has_next() {
     assert_eq!(ids, ["1", "2"]);
     assert!(calls.lock().unwrap()[1].starts_with("GET /accounts?limit=1&cursor=c2 "));
 
-    let (c, _) = client(vec![ok(json!({ "cards": [{ "id": "c" }], "pagination": { "has_next": false } }))]);
-    assert_eq!(c.cards().all(&[]).next_page().await.unwrap().unwrap().len(), 1);
+    let (c, _) = client(vec![ok(
+        json!({ "cards": [{ "id": "c" }], "pagination": { "has_next": false } }),
+    )]);
+    assert_eq!(
+        c.cards().all(&[]).next_page().await.unwrap().unwrap().len(),
+        1
+    );
 }
 
 fn params() -> TransferParams {
@@ -165,8 +200,10 @@ fn params() -> TransferParams {
 }
 
 fn existing(amount: i64) -> Answer {
-    ok(json!({ "data": [{ "id": "t1", "account_id": "a", "amount": amount, "currency": "GBP",
-        "payment_type": "bank-transfer", "unique_reference": "r1", "type": "outflow" }] }))
+    ok(
+        json!({ "data": [{ "id": "t1", "account_id": "a", "amount": amount, "currency": "GBP",
+        "payment_type": "bank-transfer", "unique_reference": "r1", "type": "outflow" }] }),
+    )
 }
 
 #[tokio::test]
@@ -185,7 +222,16 @@ async fn send_pays_once() {
     assert_eq!(count(&calls), 4);
 
     let (c, calls) = client(vec![fail(422)]);
-    assert_eq!(c.transfers().send(&params()).await.unwrap_err().api().unwrap().status, 422);
+    assert_eq!(
+        c.transfers()
+            .send(&params())
+            .await
+            .unwrap_err()
+            .api()
+            .unwrap()
+            .status,
+        422
+    );
     assert!(c.transfers().send(&Default::default()).await.is_err());
     assert_eq!(count(&calls), 1);
 }
@@ -200,15 +246,26 @@ fn real_webhook_deliveries_verify() {
     for d in deliveries {
         let [event, timestamp, signature, body] =
             ["event", "timestamp", "signature", "body"].map(|k| d[k].as_str().unwrap());
-        let sent: SystemTime = time::OffsetDateTime::parse(timestamp, &time::format_description::well_known::Rfc3339)
-            .unwrap()
-            .into();
-        let at = |offset: u64| VerifyOptions { now: Some(sent + Duration::from_secs(offset)), ..Default::default() };
-        let verify = |body: &str, secret: &str, offset| verify_webhook(body.as_bytes(), timestamp, signature, secret, at(offset));
+        let sent: SystemTime =
+            time::OffsetDateTime::parse(timestamp, &time::format_description::well_known::Rfc3339)
+                .unwrap()
+                .into();
+        let at = |offset: u64| VerifyOptions {
+            now: Some(sent + Duration::from_secs(offset)),
+            ..Default::default()
+        };
+        let verify = |body: &str, secret: &str, offset| {
+            verify_webhook(body.as_bytes(), timestamp, signature, secret, at(offset))
+        };
         assert_eq!(verify(body, secret, 1).unwrap().event, event);
         assert!(verify(&format!("{body} "), secret, 0).is_err());
         assert!(verify(body, "nv_wsk_wrong", 0).is_err());
         assert!(verify(body, secret, 3600).is_err());
-        assert!(!verify_signature(body.as_bytes(), timestamp, &signature.to_uppercase(), secret));
+        assert!(!verify_signature(
+            body.as_bytes(),
+            timestamp,
+            &signature.to_uppercase(),
+            secret
+        ));
     }
 }

@@ -243,9 +243,7 @@ impl Transfers<'_> {
 
     /// Also takes the id of an inflow.
     pub async fn get(&self, transfer_id: &str, query: Query<'_>) -> Result<Transfer, Error> {
-        self.0
-            .get(&at("/transfers", transfer_id, "")?, query)
-            .await
+        self.0.get(&at("/transfers", transfer_id, "")?, query).await
     }
 
     /// Filters include `type` (`inflow`, `outflow`), `status`, `account_id` and `unique_reference`.
@@ -483,9 +481,7 @@ impl Cards<'_> {
     }
 
     pub async fn get(&self, card_id: &str, query: Query<'_>) -> Result<Value, Error> {
-        self.0
-            .get(&at("/card-details", card_id, "")?, query)
-            .await
+        self.0.get(&at("/card-details", card_id, "")?, query).await
     }
 
     /// Records are under `payments`.
