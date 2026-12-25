@@ -1,12 +1,12 @@
 # Nuvion for Rust
 
-> **Unofficial** project, not endorsed by Nuvion. Not released yet: there is no crate, tag or licence.
+> **Unofficial** project, not endorsed by Nuvion.
 
 Async Rust client for the [Nuvion API](https://docs.nuvion.co). Tokio, TLS through rustls, Rust 1.85 or later.
 The package is `nuvion-unofficial`; you import it as `nuvion`.
 
 ```toml
-nuvion = { package = "nuvion-unofficial", git = "https://github.com/umohpyro/nuvion-rust" }
+nuvion = { package = "nuvion-unofficial", version = "0.1" }
 ```
 
 ```rust

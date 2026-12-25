@@ -6,7 +6,11 @@ rust-version = "1.85"
 resolver = "3" # pick dependency versions that build on rust-version
 description = "Unofficial client for the Nuvion API"
 repository = "https://github.com/umohpyro/nuvion-rust"
-publish = false # no release yet
+license = "MIT"
+readme = "README.md"
+keywords = ["nuvion", "payments", "banking", "api"]
+categories = ["api-bindings"]
+exclude = [".github"]
 
 [lib]
 name = "nuvion"
