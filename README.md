@@ -75,6 +75,9 @@ review, document upload, RFI respond, card writes, the card funding account and 
 | `nuvion-go` | Go |
 | `nuvion-python` | Python |
 
+Example: a [payout desk](https://nuvion-rust.umoh.name.ng) you can try with your sandbox key
+([source](https://github.com/umohpyro/nuvion-rust-example)).
+
 Also: the [corridor tester](https://corridors.umoh.name.ng), which runs each rail in the sandbox and shows every request and response, and the [Nuvion documentation](https://docs.nuvion.co).
 
 ## Licence
