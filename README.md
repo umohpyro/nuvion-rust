@@ -1,70 +1,68 @@
 # Nuvion for Rust
 
-> **Status: not built yet.** This repository holds the plan and the rules. There is no installable package. It is an **unofficial** project and is not endorsed by Nuvion.
+> **Unofficial** project, not endorsed by Nuvion. Not released yet: there is no crate, tag or licence.
 
-Async Rust client for the Nuvion API. It covers the same API as the other Nuvion SDKs, with the conventions of Rust developers.
+Async Rust client for the [Nuvion API](https://docs.nuvion.co). Tokio, TLS through rustls, Rust 1.85 or later.
+The package is `nuvion-unofficial`; you import it as `nuvion`.
 
-## Package
-
-- **Name:** `nuvion` is free on crates.io today, but a bare name implies an official crate: ask Nuvion before claiming it, or use a suffix such as `nuvion-unofficial`
-- **Runtime:** Stable Rust, async on Tokio, TLS through rustls.
-- **Install (once published):** `cargo add nuvion`
-
-## What it will look like
-
-A sketch of the shape, **not working code yet**:
-
-```rust
-let nuvion = nuvion::Client::builder()
-    .api_key(std::env::var("NUVION_API_KEY")?)   // a secret key
-    .environment(nuvion::Environment::Sandbox)   // required
-    .build()?;
-
-let quote = nuvion.fx_quotes().create(&nuvion::FxQuoteParams {
-    account_id, from_currency: "GBP".into(), to_currency: "EUR".into(), amount_from: 1000,
-}).await?;
+```toml
+nuvion = { package = "nuvion-unofficial", git = "https://github.com/umohpyro/nuvion-rust" }
 ```
 
-- Amounts are integer minor units in a newtype, never floats.
-- Errors are one `thiserror` enum that keeps the HTTP status, `type`, `message`, `validations` and request ID.
-- Webhook verification uses `hmac` and `sha2` with a constant-time comparison.
+```rust
+let client = nuvion::Client::new(std::env::var("NUVION_API_KEY")?, nuvion::Environment::Sandbox)?;
 
-## What it will cover
+let mut pages = client.accounts().all(&[]);
+while let Some(page) = pages.next_page().await? {
+    for account in page {
+        println!("{} {}", account.currency, account.balance.available); // smallest unit
+    }
+}
+```
 
-**First release** (the calls the corridor tester and the example apps already make against the sandbox, plus a few more from the reference):
+## Send money once
 
-| Area | Endpoints |
-|---|---|
-| Accounts | create, get, list, update, statements |
-| Account details | create, list, get |
-| Counterparties | create, get, list, update |
-| Payment details | create, get, update |
-| FX quotes | create, get |
-| Transfers | create (bank, mobile money, stablecoin, book), get, list |
-| Funding sessions | create, get, list, update |
-| Entities | get, list, create and update (individual and business) |
-| Bank codes | get by country |
-| Webhooks | create, list, get, update, delete, logs, signature verification |
+`send` resends with the same `unique_reference` when an answer is lost, so it cannot pay twice.
 
-Entity updates and the Interac funding session update are documented but have not been exercised in the sandbox, so they ship as untested until they are.
+```rust
+let result = client.transfers().send(&nuvion::TransferParams {
+    account_id,
+    counterparty_id: Some(counterparty_id),
+    payment_detail_id: Some(payment_detail_id),
+    amount: 10000, // 100.00
+    currency: "GBP".into(),
+    payment_type: "bank-transfer".into(),
+    unique_reference: "invoice-1042".into(), // save it before calling
+    ..Default::default()
+}).await;
 
-**Later:** cards, payment intents and refunds, capital, business categories.
+match result {
+    Ok(transfer) => println!("{} {}", transfer.id, transfer.status), // it may already be "failed"
+    // Send again later with the same unique_reference, never a new one.
+    Err(nuvion::Error::OutcomeUnknown { .. }) => {}
+    Err(e) => eprintln!("{e}"),
+}
+```
 
-## The rules every Nuvion SDK follows
+## Webhooks
 
-These come from the [Nuvion docs](https://docs.nuvion.co) and from testing against the sandbox. They keep the SDKs consistent, so what you learn in one carries to the others.
+```rust
+let event = nuvion::verify_webhook(&raw_body, timestamp, signature, &secret, Default::default())?;
+let record = client.retrieve_event_record(&event).await?; // act on this, not the event body
+```
 
-1. **Environment is explicit.** The sandbox host is `https://api.nuvion.dev` and production is `https://api.nuvion.co`. Both use keys that start with `nv_live_`, so the key does not say which one it is for. There is no default environment.
-2. **Secret keys only.** Requests send `Authorization: Bearer <secret key>`. A publishable key (`_pk_`) is refused by the API with `401 error_auth_credentials_invalid`, so the SDK rejects it before sending and says why.
-3. **Amounts are integers** in the smallest currency unit. `10000` is 100.00 in a two-decimal currency. Never a float.
-4. **One response shape.** Responses carry `status`, `message` and `data`. List calls return records under `data.data` and cursors under `data.meta.pagination`, with `limit` from 1 to 100 (default 20).
-5. **One error shape.** An API error becomes a typed error holding the HTTP status, `type` (such as `error_transfer_insufficient_funds`), `message`, any `validations`, and the `x-request-id` response header, so a failed call can be traced with Nuvion.
-6. **Money never moves twice.** The SDK never retries a request that creates a transfer or funding session. Reads and rate limit responses may be retried with backoff. A transfer's `unique_reference` is the only idempotency control, and reusing one returns `409 error_duplicate_resource`. Creating counterparties is not deduplicated, so a retry would create a second one.
-7. **Child entities.** Pass `entity_id` to act for a direct child: in the query string for reads and in the body for writes.
-8. **Versions are optional.** Without an `X-API-Version` header, requests use the latest version (`2026-02-06` today). The SDK lets callers pin one.
-9. **Webhooks are verified on the raw body.** Nuvion signs `{timestamp}.{raw body}` with HMAC-SHA256, using the whole secret including its `nv_wsk_` prefix. The digest is lowercase hex in `x-nuvion-event-signature`, with no prefix, and the timestamp is the exact `x-nuvion-event-timestamp` string. Comparison is constant time, and old timestamps are rejected within a tolerance the caller can set. A valid signature proves the sender, not that the event is current, so the SDK also offers a helper to fetch the record before acting.
-10. **Nothing secret in logs.** Keys, webhook secrets and card numbers are never logged or put in error messages.
-11. **Everything is tested against the sandbox**, and every example in the README is run.
+`timestamp` and `signature` are the `x-nuvion-event-timestamp` and `x-nuvion-event-signature` headers.
+
+## What it covers
+
+`accounts`, `account_details`, `counterparties`, `payment_details`, `fx_quotes`, `transfers`, `funding_sessions`,
+`entities`, `bank_codes`, `rfis`, `documents`, `cards`, `card_funding_account`, `business_categories`, `webhooks`.
+`client.request` reaches anything else, and reads fields the record types leave out.
+
+- Reads are retried on 408, 429, 5xx and network failures. Writes are sent once.
+- Amounts are integers in the smallest currency unit; anything else is refused before sending.
+
+**Not yet run against the sandbox.** The unit tests use a local server and real webhook deliveries.
 
 ## Other Nuvion SDKs and tools
 
@@ -77,14 +75,6 @@ These come from the [Nuvion docs](https://docs.nuvion.co) and from testing again
 
 Also: the [corridor tester](https://corridors.umoh.name.ng), which runs each rail in the sandbox and shows every request and response, and the [Nuvion documentation](https://docs.nuvion.co).
 
-## Plan
+## Licence
 
-- [ ] Write the typed client core: auth, environments, errors, request IDs, pagination, retries for reads
-- [ ] First release endpoints, each checked against the sandbox
-- [ ] Webhook verification, with tests built from real signed events
-- [ ] README examples that run, and a changelog
-- [ ] Publish version 0.1.0
-
-## Disclaimer
-
-This is an independent project and not an official Nuvion product. Do not use it with production money until a release says it is ready. The licence will be added with the first release.
+The licence will be added with the first release.
